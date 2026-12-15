@@ -1,0 +1,12 @@
+FoamFile { version 2.0; format ascii; class volVectorField; object U; }
+#include "include/initialConditions"
+dimensions [0 1 -1 0 0 0 0];
+internalField uniform $flowVelocity;
+boundaryField
+{
+    inlet { type fixedValue; value uniform $flowVelocity; }
+    outlet { type inletOutlet; inletValue uniform (0 0 0); value uniform $flowVelocity; }
+    walls  { type noSlip; }
+    "(fuselage|wing|htail|vtail|sting)"    { type noSlip; }
+    symm          { type symmetryPlane; }
+}
