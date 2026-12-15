@@ -1,0 +1,12 @@
+FoamFile { version 2.0; format ascii; class volScalarField; object p; }
+#include "include/initialConditions"
+dimensions [0 2 -2 0 0 0 0];
+internalField uniform $pressure;
+boundaryField
+{
+    inlet { type zeroGradient; }
+    outlet { type fixedValue; value uniform $pressure; }
+    walls  { type zeroGradient; }
+    "(fuselage|wing|htail|vtail|sting)"    { type zeroGradient; }
+    symm          { type symmetryPlane; }
+}
