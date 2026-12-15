@@ -1,0 +1,98 @@
+FoamFile { version 2.0; format ascii; class dictionary; object snappyHexMeshDict; }
+#include "meshParams"
+
+castellatedMesh true;
+snap            true;
+addLayers       true;
+
+geometry
+{
+    tunnel.stl
+    {
+        type triSurfaceMesh; name tunnel;
+        regions { inlet {name inlet;} outlet {name outlet;} walls {name walls;} }
+    }
+    model.stl
+    {
+        type triSurfaceMesh; name model;
+        regions { fuselage {name fuselage;} wing {name wing;} htail {name htail;} vtail {name vtail;} sting {name sting;} }
+    }
+    boxTunnel { type searchableBox; min $boxTunnelMin; max $boxTunnelMax; }
+    boxTS     { type searchableBox; min $boxTSMin;     max $boxTSMax; }
+    boxModel  { type searchableBox; min $boxModelMin;  max $boxModelMax; }
+    boxNear   { type searchableBox; min $boxNearMin;   max $boxNearMax; }
+}
+
+castellatedMeshControls
+{
+    maxLocalCells 4000000;  maxGlobalCells 6000000;  minRefinementCells 20;
+    maxLoadUnbalance 0.2;   nCellsBetweenLevels 3;   resolveFeatureAngle 30;
+    allowFreeStandingZoneFaces true;
+
+    features ( { file "model.eMesh"; level 5; } );
+
+    refinementSurfaces
+    {
+        tunnel
+        {
+            level (2 2);
+            regions
+            {
+                inlet  { level (1 1); patchInfo { type patch; } }
+                outlet { level (1 1); patchInfo { type patch; } }
+                walls  { level (2 2); patchInfo { type wall;  } }
+            }
+        }
+        model
+        {
+            level (5 5);
+            patchInfo { type wall; }
+            regions { sting { level (4 4); } }
+        }
+    }
+
+    refinementRegions
+    {
+        boxTunnel { mode inside; levels ((1E15 1)); }
+        boxTS     { mode inside; levels ((1E15 2)); }
+        boxModel  { mode inside; levels ((1E15 3)); }
+        boxNear   { mode inside; levels ((1E15 4)); }
+    }
+    locationInMesh $locInMesh;
+}
+
+snapControls
+{
+    nSmoothPatch 3; tolerance 2.0; nSolveIter 50; nRelaxIter 5;
+    nFeatureSnapIter 10; implicitFeatureSnap false; explicitFeatureSnap true;
+    multiRegionFeatureSnap false;
+}
+
+addLayersControls
+{
+    relativeSizes true;
+    layers
+    {
+        "(fuselage|wing|htail|vtail)" { nSurfaceLayers 4; }
+        sting { nSurfaceLayers 3; }
+        walls { nSurfaceLayers 3; }
+    }
+    expansionRatio 1.2;
+    finalLayerThickness 0.45;
+    minThickness 0.05;
+    nGrow 0; featureAngle 130; slipFeatureAngle 30;
+    nRelaxIter 5; nSmoothSurfaceNormals 1; nSmoothNormals 3; nSmoothThickness 10;
+    maxFaceThicknessRatio 0.5; maxThicknessToMedialRatio 0.3;
+    minMedialAxisAngle 90; nBufferCellsNoExtrude 0; nLayerIter 50; nRelaxedIter 20;
+}
+
+meshQualityControls
+{
+    maxNonOrtho 65; maxBoundarySkewness 20; maxInternalSkewness 4; maxConcave 80;
+    minVol 1e-13; minTetQuality 1e-15; minArea -1; minTwist 0.02; minDeterminant 0.001;
+    minFaceWeight 0.05; minVolRatio 0.01; minTriangleTwist -1; nSmoothScale 4; errorReduction 0.75;
+    relaxed { maxNonOrtho 75; }
+}
+
+mergeTolerance 1e-6;
+debug 0;
