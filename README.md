@@ -66,6 +66,10 @@ conclusions apply to this condition only.
 | Diffuser | 1.40 m, exit 0.70 × 0.56 m (area ratio 1.9, equivalent half angle 3.5°) | Small angle, so no separation |
 | Overall length | 4.5 m | settling 0.5 + contraction 1.1 + test 1.2 + diffuser 1.4 + extension 0.3 |
 
+![Tunnel isometric view](docs/images/05_tunnel_isometric.png)
+
+![Tunnel four views](docs/images/06_tunnel_four_views.png)
+
 `analysis/blockage.py` checks these numbers. For the nominal model it finds a frontal area of 46.3 cm², i.e. **2.31 %
 blockage**, a span-to-width ratio of 0.72 (guideline: below 0.75–0.80) and a model length of 35 % of the test-section
 length. First-order estimates of the classical corrections give a solid blockage of 0.52 %, a wake blockage of 0.10 %
@@ -82,6 +86,8 @@ specific aircraft. At *m* = 1 the span is 0.36 m (72 % of the tunnel width).
 
 ![Three-view drawing](docs/images/02_model_three_view.png)
 
+![Six views of the model](docs/images/03_model_six_views.png)
+
 ## 6. Numerical setup and the reasons for it
 
 | Choice | Reason |
@@ -97,6 +103,13 @@ specific aircraft. At *m* = 1 the span is 0.36 m (72 % of the tunnel width).
 
 Mesh statistics for the final cases: 1.16 to 1.94 million cells, maximum non-orthogonality 64–65°, one or two highly
 skewed faces (skewness 4.6–5.1) per mesh at the wing root or leading edge. Each case needs 1.5–3 h on 5 cores.
+
+![Force convergence](docs/images/10_force_convergence.png)
+
+The figure shows C_L and C_D against iteration for all six cases. The dotted line marks the switch from first- to
+second-order schemes at iteration 150, which causes the visible jump in drag. After about iteration 300 the lift is steady to a
+few tenths of a percent; the tunnel drag wanders by a few percent around its mean, which is why I average over the
+last 150 iterations. The free-air curves are smoother than the tunnel ones.
 
 ## 7. Empty-tunnel calibration
 
@@ -146,6 +159,12 @@ All coefficients are half-model values referenced to the measured empty-tunnel d
   (below 0.11 % everywhere) hardly change between cases, and the transition location at the 50 % and 75 % span
   stations stays at x/c = 0.98–1.0 in all cases, i.e. near the trailing edge. In this set-up blockage up to 3.3 % did not change the laminar/turbulent
   state of the wing in a way I can resolve.
+![Wing upper surface](docs/images/11_wing_surface.png)
+
+  The figure compares the upper wing surface of the free-air, m1.00 and m1.20 cases. The skin-friction pattern and the
+  intermittency look the same in all three: the boundary layer is laminar (γ ≈ 0) over almost the whole surface and only
+  the leading edge shows a turbulent rim. I did not plot surface pressure, because the free-air and tunnel cases have
+  different pressure datums, so their absolute pressures are not comparable.
 * **Pitching moment** varies irregularly (−0.009 to −0.038) and is small in absolute terms, so I do not interpret it.
 * **Free-air re-run.** I re-ran the free-air case from scratch (1200 iterations, 4 cores) after the sweep. It
   reproduced the earlier 750-iteration result to 0.3 % in C_L and C_D, which supports the convergence of that case.
@@ -182,6 +201,7 @@ geometry/
   params.py            single source of truth: tunnel, model and flow parameters
   make_geometry.py     writes tunnel.stl and model.stl (watertight, checked), pure Python
 analysis/
+  plot_flow.py         force convergence and wing-surface figures (10, 11)
   blockage.py          blockage, Re/Mach, boundary-layer growth, first-order wall corrections
   render_views.py      geometry figures (docs/images/01 to 07)
   plot_results.py      calibration and results figures and tables (docs/images/08, 09; results/*.csv)
@@ -215,7 +235,7 @@ python3 make_empty.py cases_cal/empty_tunnel       # calibration; then ./run_cal
 python3 build_case.py cases/m1.00 1.0              # one case; ./cases/m1.00/run.sh all
 python3 build_case.py cases/free 1.0 freeair       # free-air reference
 python3 driver.py                                  # the other four model scales
-cd .. && python3 analysis/plot_results.py && python3 sweep/render_video.py
+cd .. && python3 analysis/plot_results.py && python3 analysis/plot_flow.py && python3 sweep/render_video.py
 ```
 
 The baseline case is run separately with `cd baseline && ./Allrun`. I did not re-run it after reorganising the
