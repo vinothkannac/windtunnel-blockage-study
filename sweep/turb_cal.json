@@ -1,0 +1,6 @@
+{
+ "k": 0.03395,
+ "omega": 83.99,
+ "U_emp_ratio": 1.0181399999999998,
+ "source": "MEASURED in empty tunnel run (cases_cal/empty_tunnel, kOmegaSSTLM, 422k cells, 600 its): centreline probe at model nose station x=1.95 m (k,omega); U_emp_ratio = empty-tunnel centreline speed at pivot x=2.15 m / nominal 50 m/s (tunnel shape fixed -> same ratio for every model scale)"
+}
