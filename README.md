@@ -212,7 +212,7 @@ sweep/
   driver.py            run queue: meshing and solving overlap within 6 cores, upwind start-up
   extract.py           force coefficients and wing-surface metrics -> metrics.json
   make_empty.py        empty-tunnel and empty free-air-duct calibration cases
-  run_calibration.sh   solves a calibration case with the same start-up procedure
+  run_empty.sh         solves a calibration case with the same start-up procedure
   render_video.py      the sweep video
   turb_cal.json        measured turbulence and empty-tunnel speed ratio used by the builders
 results/               small result files: metrics, calibration profiles, baseline, video
@@ -231,7 +231,7 @@ Resources I used: 6 cores and 7 GB of RAM, so only one mesh and one solve run at
 python3 geometry/make_geometry.py                 # STL files in geometry/stl
 python3 analysis/blockage.py                       # design checks, results/blockage_m1.json
 cd sweep
-python3 make_empty.py cases_cal/empty_tunnel       # calibration; then ./run_calibration.sh cases_cal/empty_tunnel
+python3 make_empty.py cases_cal/empty_tunnel       # calibration; then ./run_empty.sh cases_cal/empty_tunnel
 python3 build_case.py cases/m1.00 1.0              # one case; ./cases/m1.00/run.sh all
 python3 build_case.py cases/free 1.0 freeair       # free-air reference
 python3 driver.py                                  # the other four model scales
