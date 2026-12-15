@@ -1,0 +1,8 @@
+{
+ "description": "Baseline run: fully turbulent k-omega SST with wall functions, nominal model scale (m=1), 4 cores, 1500 SIMPLE iterations; coefficients on the half model, reference area = half wing area, nominal test-section dynamic pressure; mean of last 150 iterations",
+ "cells": 1214042,
+ "iterations": 1500,
+ "CL": 0.4167,
+ "CD": 0.03755,
+ "CM_pitch": -0.0
+}
