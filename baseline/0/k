@@ -1,0 +1,12 @@
+FoamFile { version 2.0; format ascii; class volScalarField; object k; }
+#include "include/initialConditions"
+dimensions [0 2 -2 0 0 0 0];
+internalField uniform $turbulentKE;
+boundaryField
+{
+    inlet { type fixedValue; value uniform $turbulentKE; }
+    outlet { type inletOutlet; inletValue uniform $turbulentKE; value uniform $turbulentKE; }
+    walls  { type kqRWallFunction; value uniform $turbulentKE; }
+    "(fuselage|wing|htail|vtail|sting)"    { type kqRWallFunction; value uniform $turbulentKE; }
+    symm          { type symmetryPlane; }
+}
