@@ -1,0 +1,45 @@
+FoamFile { version 2.0; format ascii; class dictionary; object controlDict; }
+#include "forceParams"
+application     simpleFoam;
+startFrom       startTime;  startTime 0;
+stopAt          endTime;    endTime 1500;
+deltaT          1;
+writeControl    timeStep;   writeInterval 250;
+purgeWrite      2;
+writeFormat     binary;     writePrecision 8;  writeCompression off;
+timeFormat      general;    timePrecision 6;
+runTimeModifiable true;
+
+functions
+{
+    forceCoeffs
+    {
+        type forceCoeffs; libs (forces);
+        writeControl timeStep; writeInterval 1;
+        patches ("fuselage" "wing" "htail" "vtail");   // sting = tare, excluded
+        rho rhoInf; rhoInf 1;                // kinematic p -> coefficients unaffected
+        liftDir (0 0 1); dragDir (1 0 0); pitchAxis (0 -1 0);   // -y = nose-up positive (flow is +x, nose at -x)
+        CofR $CofR; lRef $lRef; Aref $Aref; magUInf $magUInf;
+    }
+    forcesWing
+    {
+        type forceCoeffs; libs (forces);
+        writeControl timeStep; writeInterval 1;
+        patches ("wing");
+        rho rhoInf; rhoInf 1;
+        liftDir (0 0 1); dragDir (1 0 0); pitchAxis (0 -1 0);
+        CofR $CofR; lRef $lRef; Aref $Aref; magUInf $magUInf;
+    }
+    // test-section static pressure (tunnel-empty / blockage speed-up) along the centre-line and near walls
+    tsProbes
+    {
+        type probes; libs (sampling);
+        writeControl timeStep; writeInterval 25;
+        fields (p U);
+        probeLocations ( (1.70 0.0 0.0) (1.80 0.0 0.0) (1.90 0.0 0.0) (2.00 0.0 0.0) (2.10 0.0 0.0)
+                         (2.20 0.0 0.0) (2.30 0.0 0.0) (2.40 0.0 0.0) (2.50 0.0 0.0) (2.60 0.0 0.0) (2.70 0.0 0.0)
+                         (2.15 0.0 0.19) (2.15 0.24 0.0) );   // last two: near ceiling / side wall at model station
+    }
+    yPlus { type yPlus; libs (fieldFunctionObjects); writeFields yes; writeControl writeTime; }
+    wallShearStress { type wallShearStress; libs (fieldFunctionObjects); writeControl writeTime; patches ("walls" "fuselage" "wing" "htail" "vtail" "sting"); }
+}
