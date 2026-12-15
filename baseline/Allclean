@@ -1,0 +1,3 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+rm -rf constant/polyMesh constant/extendedFeatureEdgeMesh processor* [1-9]* postProcessing log.* 0.orig
