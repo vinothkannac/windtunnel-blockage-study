@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+sweep/cases/
+sweep/cases_cal/
+geometry/stl/
