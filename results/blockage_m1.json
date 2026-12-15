@@ -1,0 +1,10 @@
+{
+ "blockage_pct": 2.313874999999732,
+ "blockage_with_sting_pct": 2.313874999999732,
+ "A_model_m2": 0.004627749999999465,
+ "A_sting_m2": 0.0,
+ "V_model_m3": 0.0006317951453264397,
+ "eps_sb_pct": 0.5221412034442522,
+ "eps_wb_pct": 0.098982,
+ "note": "model only, m=1, alpha=4 deg"
+}
