@@ -1,0 +1,24 @@
+#!/bin/bash
+# Baseline case: fully turbulent k-omega SST, nominal model scale, run on 4 cores.
+# Usage: ./Allrun [mesh|solve|all]   (default: all)
+cd "${0%/*}" || exit 1
+source /usr/lib/openfoam/openfoam2606/etc/bashrc 2>/dev/null
+export OMP_NUM_THREADS=1
+NP=4
+step=${1:-all}
+python3 ../geometry/make_geometry.py constant/triSurface > log.geometry
+python3 setup_case.py > log.setup
+if [[ $step == mesh || $step == all ]]; then
+    rm -rf constant/polyMesh processor* [1-9]* log.blockMesh log.snappy log.surfaceFeatures
+    blockMesh            > log.blockMesh
+    surfaceFeatureExtract > log.surfaceFeatures
+    snappyHexMesh -overwrite > log.snappy
+    checkMesh -allGeometry -allTopology > log.checkMesh
+    rm -rf 0.orig; cp -r 0 0.orig
+fi
+if [[ $step == solve || $step == all ]]; then
+    rm -rf processor* log.decompose log.simpleFoam postProcessing
+    decomposePar -force > log.decompose
+    mpirun -np $NP simpleFoam -parallel > log.simpleFoam
+    reconstructPar -latestTime > log.reconstruct
+fi
