@@ -19,14 +19,17 @@ def apply():
 
 
 def header(fig, title, subtitle):
-    fig.text(0.035, 0.955, title, fontsize=19, fontweight="bold", ha="left", va="top", color=INK)
-    fig.text(0.035, 0.915, subtitle, fontsize=11, ha="left", va="top", color=INK2)
-    fig.add_artist(Line2D([0.035, 0.965], [0.885, 0.885], color=GRID, lw=1.2, transform=fig.transFigure))
+    h = fig.get_figheight()                      # offsets in inches, so short figures do not overlap
+    y = lambda inches: 1 - inches / h
+    fig.text(0.035, y(0.40), title, fontsize=19, fontweight="bold", ha="left", va="top", color=INK)
+    fig.text(0.035, y(0.80), subtitle, fontsize=11, ha="left", va="top", color=INK2)
+    fig.add_artist(Line2D([0.035, 0.965], [y(1.09)] * 2, color=GRID, lw=1.2, transform=fig.transFigure))
 
 
 def footer(fig, text):
-    fig.add_artist(Line2D([0.035, 0.965], [0.055, 0.055], color=GRID, lw=1.0, transform=fig.transFigure))
-    fig.text(0.035, 0.035, text, fontsize=8.5, ha="left", va="center", color=INK2)
+    h = fig.get_figheight()
+    fig.add_artist(Line2D([0.035, 0.965], [0.50 / h] * 2, color=GRID, lw=1.0, transform=fig.transFigure))
+    fig.text(0.035, 0.31 / h, text, fontsize=8.5, ha="left", va="center", color=INK2)
 
 
 def clean_axes(ax):
