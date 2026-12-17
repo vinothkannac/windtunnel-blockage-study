@@ -98,8 +98,8 @@ def padded(key, lo_fix=None, hi_fix=None):
 DPI = 60 if TEST else 120
 fig = plt.figure(figsize=(16, 9), dpi=DPI, facecolor=SURFACE)
 axF = fig.add_axes([0.02, 0.385, 0.22, 0.42])
-axT = fig.add_axes([0.26, 0.385, 0.37, 0.42])
-axS = fig.add_axes([0.64, 0.385, 0.36, 0.42])
+axT = fig.add_axes([0.262, 0.385, 0.355, 0.42])
+axS = fig.add_axes([0.628, 0.385, 0.355, 0.42])
 axInfo = fig.add_axes([0.0, 0.0, 1.0, 1.0]); axInfo.axis("off"); axInfo.set_zorder(-1)
 axL = fig.add_axes([0.065, 0.095, 0.265, 0.205])
 axD = fig.add_axes([0.395, 0.095, 0.265, 0.205])
@@ -165,7 +165,7 @@ for fi, m in enumerate(ease):
 
     # ---- three views
     for ax, view, title in ((axF, "F", "FRONT  (looking downstream)"), (axT, "T", "PLAN"), (axS, "S", "SIDE")):
-        ax.cla(); ax.set_aspect("equal"); ax.axis("off")
+        ax.cla(); ax.set_aspect("equal", anchor="N"); ax.axis("off")
         draw_walls(ax, view, W, H, x0, x1)
         draw_model(ax, SOL1, view, ghost=True, xmax=x1)
         draw_model(ax, sol, view, xmax=x1)
@@ -196,7 +196,10 @@ for fi, m in enumerate(ease):
         if pts:
             ax.plot(*zip(*pts), "-", color=col, lw=2.2)
             ax.plot(*zip(*pts), "o", color=col, ms=9, mec="white", mew=1.6)
-            ax.annotate(fmt.format(pts[-1][1]), pts[-1], xytext=(0, 12), textcoords="offset points", ha="center", fontsize=10.5, fontweight="bold", color=INK)
+            left = len(pts) == 1                        # first point sits by the y axis: label to its right
+            ax.annotate(fmt.format(pts[-1][1]), pts[-1], xytext=(9 if left else -9, 9 if key == "dCL" else -17), textcoords="offset points",
+                        ha="left" if left else "right", fontsize=10.5, zorder=5,
+                        fontweight="bold", color=INK, bbox=dict(fc=SURFACE, ec="none", pad=1.0))
         ax.axvline(blockage, color=INK2, lw=1, ls="--")
         ax.set_title(title, fontsize=11.5, fontweight="bold", loc="left"); ax.set_ylabel(ylab, fontsize=9.5, color=INK2)
         ax.set_xlabel("frontal-area blockage  [%]", fontsize=9.5, color=INK2)
