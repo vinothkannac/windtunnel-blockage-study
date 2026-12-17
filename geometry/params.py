@@ -29,7 +29,7 @@ TU_IN = 0.01             # turbulence intensity at the settling-chamber inlet (a
 NUT_RATIO = 10.0         # inlet eddy-viscosity ratio nut/nu
 
 # --------------------------------------------------------------------------- tunnel
-# Closed-circuit-style layout with a closed rectangular test section.  Stations along x, inlet at x = 0.
+# Open-circuit layout with a closed rectangular test section.  Stations along x, inlet at x = 0.
 # The 0.5 x 0.4 m test section is a typical size for a small university/industrial low-speed tunnel.
 W_SET, H_SET = 1.20, 1.00        # settling chamber; with the test section this gives a contraction ratio of 6
 W_TS, H_TS = 0.50, 0.40          # test-section entry (a ratio of 6 is a common compromise between
