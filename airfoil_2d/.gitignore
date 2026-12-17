@@ -1,0 +1,4 @@
+inflow_ramp/cases/
+*.log
+wall_interference/cases/
+verification/cases/
