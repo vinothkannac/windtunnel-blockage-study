@@ -41,7 +41,7 @@ def read_vtp(path):
 
 
 def convergence():
-    fig, ax = plt.subplots(1, 2, figsize=(13, 5.6)); fig.subplots_adjust(top=0.78, bottom=0.17, left=0.07, right=0.97, wspace=0.22)
+    fig, ax = plt.subplots(1, 2, figsize=(13, 5.6)); fig.subplots_adjust(top=0.72, bottom=0.17, left=0.07, right=0.97, wspace=0.22)
     cols = {"free": style.INK, "m0.70": style.BLUE, "m0.85": style.AQUA, "m1.00": style.ORANGE, "m1.10": style.VIOLET, "m1.20": "#c0392b"}
     for c in ORDER:
         it, cl, cd = forces(c)
@@ -75,7 +75,7 @@ def wing_surface():
         verts = [pts[polys[i]][:, [1, 0]] / scale for i in up]
         cf = np.linalg.norm(cd["wallShearStress"][up], axis=1) / (0.5 * U ** 2 * qr); gm = cd["gammaInt"][up, 0]
         for i, (val, cmap, lim, lab) in enumerate(((cf, "viridis", (0, 0.012), "Skin friction C_f"), (gm, "magma_r", (0, 1), "Intermittency γ"))):
-            pc = PolyCollection(verts, array=np.clip(val if i == 0 else val, *lim), cmap=cmap, edgecolors="none"); pc.set_clim(*lim)
+            pc = PolyCollection(verts, array=np.clip(val if i == 0 else val, *lim), cmap=cmap, edgecolors="face", linewidths=0.35); pc.set_clim(*lim)
             ax = axs[i, j]; ax.add_collection(pc); ax.autoscale(); ax.set_aspect("equal"); ax.invert_yaxis()
             ax.set_xticks([]); ax.set_yticks([])
             for s in ax.spines.values(): s.set_visible(False)
