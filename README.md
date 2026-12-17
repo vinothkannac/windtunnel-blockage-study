@@ -1,6 +1,16 @@
-# Blockage effects in a model-scale wind tunnel: tunnel design and CFD study
+# Low-speed wind tunnel design and CFD study, with a 2D aerofoil study
 
 *Made with AI assistance.*
+
+This repository holds two CFD studies in OpenFOAM v2606 that share the same aerofoil section (NACA 2412),
+chord and Reynolds number (2.1·10⁵).
+
+| | Question | Main result |
+|---|---|---|
+| [**Part 1: wind tunnel**](#part-1-wind-tunnel-design-and-blockage-study) (3D, steady) | How does model blockage in a closed test section change lift, drag and wing flow state? | Lift rises 1.8 % to 16.6 % above free air at 1.1 % to 3.3 % blockage |
+| [**Part 2: 2D aerofoil**](#part-2-2d-aerofoil-study) (unsteady and steady) | How do a changing inflow angle and tunnel walls affect the aerofoil? | Delayed stall on the ramps; walls add 2.5 % to 3.6 % lift |
+
+## Part 1: wind tunnel design and blockage study
 
 I designed a small low-speed wind tunnel with a closed test section, mounted a generic swept-wing transport
 model on a sting in it, and used CFD to study how the **blockage** of the model (its frontal area relative to the
@@ -8,7 +18,7 @@ test-section area) changes the measured lift, drag and wing flow state compared 
 
 ![Model size inside the test section for three scales](docs/images/07_blockage_by_model_scale.png)
 
-## 1. Summary
+### 1. Summary
 
 | | |
 |---|---|
@@ -21,7 +31,7 @@ test-section area) changes the measured lift, drag and wing flow state compared 
 
 Short version of what I learned: blockage inflates lift roughly in proportion to the model size, as classical theory predicts in direction; the drag difference is the same size at all scales, so it looks like an offset between the free-air and tunnel set-ups (or mesh sensitivity) and not a blockage effect; the transition location barely moved (x/c = 0.98–1.0 in every case).
 
-## 2. Figures
+### 2. Figures
 
 | | |
 |---|---|
@@ -29,10 +39,12 @@ Short version of what I learned: blockage inflates lift roughly in proportion to
 | ![Calibration](docs/images/08_empty_tunnel_calibration.png) | ![Results](docs/images/09_results_summary.png) |
 
 All figures are in `docs/images/` (model three-view, six-view, tunnel isometric and four-view are there too).
-The video `results/blockage_sweep.mp4` shows the model growing inside the test section in front, plan and side view
-while the simulated results build up beneath it.
+The animation shows the model growing inside the test section, in front, plan and side view, while the simulated
+results build up beneath it ([MP4](results/blockage_sweep.mp4)).
 
-## 3. Study design and why I chose it
+![Blockage sweep: model growing in the test section with lift, drag and wing flow state](results/blockage_sweep.gif)
+
+### 3. Study design and why I chose it
 
 **Constant Reynolds number.** I scale the model by a factor *m* (0.7 to 1.2) and run it at U = 50/*m* m/s, so the
 chord Reynolds number is 2.1·10⁵ in every case. A smaller model in the same tunnel is run faster. This isolates
@@ -55,7 +67,7 @@ the mesh is wall-resolved.
 **Angle of attack 4°.** Moderate lift with attached flow, well below stall. I did not test other angles, so the
 conclusions apply to this condition only.
 
-## 4. Tunnel design
+### 4. Tunnel design
 
 | Parameter | Value | Why I chose it |
 |---|---|---|
@@ -76,7 +88,7 @@ length. First-order estimates of the classical corrections give a solid blockage
 and a lift-interference upwash of about 0.08° at C_L = 0.35. I use those only as a screening check; the study itself
 is the CFD comparison.
 
-## 5. Model
+### 5. Model
 
 Generic swept-wing transport at roughly 1:60 (a 0.42 m fuselage is about 25 m at full scale), built from
 parameters in `geometry/params.py`: NACA 2412 wing with 25° leading-edge sweep, 4° dihedral, 2° washout and a
@@ -88,7 +100,7 @@ specific aircraft. At *m* = 1 the span is 0.36 m (72 % of the tunnel width).
 
 ![Six views of the model](docs/images/03_model_six_views.png)
 
-## 6. Numerical setup and the reasons for it
+### 6. Numerical setup and the reasons for it
 
 | Choice | Reason |
 |---|---|
@@ -111,7 +123,7 @@ second-order schemes at iteration 150, which causes the visible jump in drag. Af
 few tenths of a percent; the tunnel drag wanders by a few percent around its mean, which is why I average over the
 last 150 iterations. The free-air curves are smoother than the tunnel ones.
 
-## 7. Empty-tunnel calibration
+### 7. Empty-tunnel calibration
 
 I added this step after noticing that my free-air reference used an *estimated* freestream turbulence. I ran the
 empty tunnel with the same turbulence model and read the centreline values at the model station
@@ -131,7 +143,7 @@ empty tunnel with the same turbulence model and read the centreline values at th
 
 ![Calibration](docs/images/08_empty_tunnel_calibration.png)
 
-## 8. Results
+### 8. Results
 
 All coefficients are half-model values referenced to the measured empty-tunnel dynamic pressure
 (`sweep/extract.py`). dC is the change against the free-air reference (C_L = 0.4131, C_D = 0.03135, C_M = −0.0037).
@@ -169,7 +181,7 @@ All coefficients are half-model values referenced to the measured empty-tunnel d
 * **Free-air re-run.** I re-ran the free-air case from scratch (1200 iterations, 4 cores) after the sweep. It
   reproduced the earlier 750-iteration result to 0.3 % in C_L and C_D, which supports the convergence of that case.
 
-## 9. Limitations and assumptions
+### 9. Limitations and assumptions
 
 * **No experimental validation.** I have no wind-tunnel data for this model. The lift trend agrees in direction
   with classical blockage theory, but the absolute numbers are CFD predictions.
@@ -194,7 +206,45 @@ All coefficients are half-model values referenced to the measured empty-tunnel d
   screening numbers only.
 * **Incompressible flow** at Mach 0.146.
 
-## 10. Repository layout
+## Part 2: 2D aerofoil study
+
+A follow-on study of the NACA 2412 section alone, in 2D, with fully turbulent k-ω SST. It is separate from Part 1:
+do not compare absolute values between the two. Full details are in [`airfoil_2d/`](airfoil_2d/README.md).
+
+### Ramped inflow angle
+
+The freestream turns from 0 to 16 deg, slowly (reduced rate k = 0.01) and four times faster (k = 0.04). Up to
+about 8 deg the ramps give less lift and more drag than the steady polar, and stall is delayed.
+([Details](airfoil_2d/inflow_ramp/README.md), [MP4](airfoil_2d/inflow_ramp/results/ramp_flow.mp4))
+
+![Flow speed, lift and drag during a slow and a fast ramp](airfoil_2d/inflow_ramp/results/ramp_flow.gif)
+
+![Ramp against quasi-steady values](airfoil_2d/inflow_ramp/results/ramp_vs_quasisteady.png)
+
+### Vortex shedding and spectra
+
+With the inflow held at 16 deg, vortices roll up behind the trailing edge (St about 1.9, fast ramp shown).
+([Details](airfoil_2d/spectral_analysis/README.md), [MP4](airfoil_2d/inflow_ramp/results/hold_vorticity.mp4))
+
+![Vorticity behind the section with the inflow held at 16 deg](airfoil_2d/inflow_ramp/results/hold_vorticity.gif)
+
+![Filtered force histories and spectra](airfoil_2d/spectral_analysis/results/filtered_and_psd.png)
+
+### Tunnel walls
+
+Steady runs between walls and in a near-open domain: the walls add 2.5 to 3.6 % lift, and a classical blockage
+correction (formulas not checked against the sources) leaves 1.5 to 2.4 %.
+([Details](airfoil_2d/wall_interference/README.md))
+
+![Wall interference and correction](airfoil_2d/wall_interference/results/blockage_comparison.png)
+
+### Verification and limits
+
+On the NASA NACA 0012 case, lift on the medium mesh is within about 5 % of the reference and drag is uncertain by
+about 20 % ([details](airfoil_2d/verification/README.md)). There is no experimental comparison, and mesh error is
+not part of the uncertainty budget.
+
+## Repository layout
 
 ```
 geometry/
@@ -217,12 +267,13 @@ sweep/
   turb_cal.json        measured turbulence and empty-tunnel speed ratio used by the builders
 results/               small result files: metrics, calibration profiles, baseline, video
 docs/images/           figures
+airfoil_2d/            2D aerofoil study: unsteady inflow, wall effects, uncertainty (own README)
 ```
 
 Raw OpenFOAM case directories (`sweep/cases/`, several GB) are generated output and are not part of the
 repository.
 
-## 11. Reproducing the study
+## Reproducing Part 1
 
 Requirements: OpenFOAM v2606 (ESI), Python 3.10+, and for the figures `pip install -r requirements.txt`.
 Resources I used: 6 cores and 7 GB of RAM, so only one mesh and one solve run at a time.
@@ -240,6 +291,8 @@ cd .. && python3 analysis/plot_results.py && python3 analysis/plot_flow.py && py
 
 The baseline case is run separately with `cd baseline && ./Allrun`. I did not re-run it after reorganising the
 repository, so treat its scripts as lightly tested.
+
+Part 2 has its own run commands in each folder under [`airfoil_2d/`](airfoil_2d/README.md).
 
 ## References
 
