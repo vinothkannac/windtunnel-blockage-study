@@ -119,7 +119,7 @@ for left, key, col, title, ylab in panels:
     ax.axhline(0, color=INK, lw=0.9); ax.text(x.max() + 0.12, 0, " free air", fontsize=9, color=INK2, va="bottom", ha="right")
     ax.plot(x, y, "-", color=col, lw=2.2); ax.plot(x, y, "o", color=col, ms=9, mec="white", mew=1.6)
     for xi, yi in ((x[0], y[0]), (x[-1], y[-1])):
-        ax.annotate(f"{yi:+.1f} %", (xi, yi), xytext=(0, 11), textcoords="offset points", ha="center", fontsize=10.5, fontweight="bold")
+        ax.annotate(f"{yi:+.1f} %", (xi, yi), xytext=(0, 11 if key == "dCL_pct" else -19), textcoords="offset points", ha="center", fontsize=10.5, fontweight="bold")
     lo, hi = min(y.min(), 0), max(y.max(), 0); pad = 0.2 * (hi - lo or 1)
     ax.set_ylim(lo - pad, hi + pad); ax.set_xlim(x.min() - 0.2, x.max() + 0.2)
     ax.set_title(title, fontsize=12.5, fontweight="bold", loc="left"); ax.set_ylabel(ylab, fontsize=10, color=INK2)
