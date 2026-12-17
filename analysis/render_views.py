@@ -20,7 +20,6 @@ import numpy as np
 from matplotlib.collections import PolyCollection
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch, Rectangle
-from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "geometry"))
@@ -36,7 +35,7 @@ if not os.path.exists(os.path.join(STL, "model.stl")):
 # ---------------------------------------------------------------- style
 sys.path.insert(0, HERE)
 import style                    # noqa: E402
-from style import INK, INK2, GRID, SURFACE, PART_COLOR, PART_LABEL, header, footer   # noqa: E402
+from style import BLUE, INK, INK2, GRID, SURFACE, PART_COLOR, PART_LABEL, header, footer   # noqa: E402
 TUNNEL_TEST = (0.145, 0.490, 0.878, 0.16)       # test-section walls
 TUNNEL_REST = (0.55, 0.62, 0.70, 0.07)          # all other walls
 style.apply()
@@ -78,19 +77,84 @@ def new_figure(w=16, h=9):
     return fig
 
 
-def draw3d(ax, parts, walls=False, xlim=None, ylim=None, zlim=None, wall_regions=None, zoom=1.0):
-    if walls:
-        for name in wall_regions or ["walls"]:
-            tris = TUNNEL[name]
-            ax.add_collection3d(Poly3DCollection(tris, facecolor=TUNNEL_REST, edgecolor=(0.3, 0.4, 0.5, 0.25), linewidths=0.25))
+def project(pts, el, az):
+    """Orthographic projection: screen x, screen y and depth (larger = nearer), angles as in matplotlib 3D."""
+    e, a = np.radians(el), np.radians(az)
+    d = np.array([np.cos(e) * np.cos(a), np.cos(e) * np.sin(a), np.sin(e)])
+    r = np.array([-np.sin(a), np.cos(a), 0.0])
+    return pts @ r, pts @ np.cross(d, r), pts @ d
+
+
+def draw_model(ax, parts, el, az, xmax=None):
+    """All parts in one depth-sorted collection (painter's algorithm), so that nothing shows through."""
+    tris, cols = [], []
     for k in parts:
         t = MODEL[k]
-        if k == "sting":                                  # keep only the part inside the window (no abrupt cut)
-            t = t[t[:, :, 0].max(axis=1) < xlim[1]]
-        ax.add_collection3d(Poly3DCollection(t, facecolors=shade(t, PART_COLOR[k]), edgecolor="none"))
-    ax.set_xlim(*xlim); ax.set_ylim(*ylim); ax.set_zlim(*zlim)
-    ax.set_box_aspect((xlim[1] - xlim[0], ylim[1] - ylim[0], zlim[1] - zlim[0]), zoom=zoom)
-    ax.set_axis_off()
+        if k == "sting" and xmax is not None:            # keep only the part near the model
+            t = t[t[:, :, 0].max(axis=1) < xmax]
+        tris.append(t); cols.append(shade(t, PART_COLOR[k]))
+    tris, cols = np.concatenate(tris), np.concatenate(cols)
+    img, extent = rasterise(np.stack(project(tris, el, az), axis=2), cols)
+    ax.imshow(img, extent=extent, interpolation="antialiased", zorder=3)
+    ax.set_autoscale_on(True)                            # imshow switches it off; the walls must stay in view
+
+
+def rasterise(t, cols, size=2600, ss=2):
+    """Depth-buffered image of triangles t (n, 3, [x, y, depth]), supersampled ss times for smooth edges."""
+    lo, hi = t[..., :2].min((0, 1)), t[..., :2].max((0, 1))
+    scale = size * ss / (hi - lo).max()
+    w, h = (np.ceil((hi - lo) * scale / ss).astype(int) + 1) * ss
+    xy = (t[..., :2] - lo) * scale
+    zbuf = np.full((h, w), -np.inf)
+    img = np.zeros((h, w, 4))
+    for (p0, p1, p2), z, c in zip(xy, t[..., 2], cols):
+        det = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p2[0] - p0[0]) * (p1[1] - p0[1])
+        if abs(det) < 1e-9:
+            continue
+        x0, y0 = np.floor(np.minimum(np.minimum(p0, p1), p2)).astype(int)
+        x1, y1 = np.ceil(np.maximum(np.maximum(p0, p1), p2)).astype(int) + 1
+        X, Y = np.meshgrid(np.arange(x0, min(x1, w)) + 0.5, np.arange(y0, min(y1, h)) + 0.5)
+        u = ((X - p0[0]) * (p2[1] - p0[1]) - (p2[0] - p0[0]) * (Y - p0[1])) / det
+        v = ((p1[0] - p0[0]) * (Y - p0[1]) - (X - p0[0]) * (p1[1] - p0[1])) / det
+        inside = (u >= -1e-6) & (v >= -1e-6) & (u + v <= 1 + 1e-6)
+        if not inside.any():
+            continue
+        depth = z[0] + u * (z[1] - z[0]) + v * (z[2] - z[0])
+        zz = zbuf[y0:y0 + X.shape[0], x0:x0 + X.shape[1]]
+        win = inside & (depth > zz)
+        zz[win] = depth[win]
+        img[y0:y0 + X.shape[0], x0:x0 + X.shape[1]][win] = (*c, 1.0)
+    img = img.reshape(h // ss, ss, w // ss, ss, 4).mean((1, 3))        # premultiplied average
+    a = img[..., 3:]
+    img[..., :3] = np.divide(img[..., :3], a, out=np.ones_like(img[..., :3]), where=a > 0)
+    return np.clip(img[::-1], 0, 1), (lo[0], lo[0] + w / scale, lo[1], lo[1] + h / scale)
+
+
+def draw_tunnel(ax, el, az, lw=1.0):
+    """Tunnel walls as translucent panels with clean outlines: the four corner lines and the section frames."""
+    st = mg.tunnel_stations()
+    ring = np.array([[(x, -w / 2, -h / 2), (x, w / 2, -h / 2), (x, w / 2, h / 2), (x, -w / 2, h / 2)] for x, w, h in st])
+    quads, fill = [], []
+    for i in range(len(st) - 1):
+        test = X_TS0 - 1e-6 <= st[i][0] and st[i + 1][0] <= X_TS1 + 1e-6
+        for j in range(4):
+            quads.append([ring[i, j], ring[i, (j + 1) % 4], ring[i + 1, (j + 1) % 4], ring[i + 1, j]])
+            fill.append((0.145, 0.490, 0.878, 0.11) if test else (0.55, 0.62, 0.70, 0.08))
+    x, y, _ = project(np.array(quads), el, az)
+    ax.add_collection(PolyCollection(np.stack([x, y], axis=2), facecolors=fill, edgecolors="none", zorder=1))
+    for j in range(4):                                   # corner lines
+        x, y, _ = project(ring[:, j], el, az)
+        ax.plot(x, y, color="#5d6d7e", lw=lw, zorder=2)
+    for xs_ in (0, X_CON0, X_TS0, X_TS1, X_DIF1, X_OUT):  # section frames
+        i = int(np.argmin([abs(s_[0] - xs_) for s_ in st]))
+        x, y, _ = project(ring[i][[0, 1, 2, 3, 0]], el, az)
+        test = xs_ in (X_TS0, X_TS1)
+        ax.plot(x, y, color=BLUE if test else "#5d6d7e", lw=1.6 * lw if test else 0.8 * lw, zorder=2)
+
+
+def panel(fig, rect):
+    ax = fig.add_axes(rect); ax.set_aspect("equal"); ax.axis("off"); ax.margins(0.02)
+    return ax
 
 
 def dim_line(ax, p0, p1, text, offset=(0, 0), fs=9, color=INK2, rot=0, ha="center", va="bottom"):
@@ -108,9 +172,8 @@ fig = new_figure()
 header(fig, "Generic swept-wing transport model on sting",
        f"Sting-mounted at α = {ALPHA:.0f}° in the test section · fuselage {FUS_L*1000:.0f} mm · wing span {2*WING_SEMI*1000:.0f} mm "
        f"· mean chord {CBAR*1000:.1f} mm · Re_c = {RE_C:.2g} at {U_TS:.0f} m/s")
-ax = fig.add_axes([0.02, 0.15, 0.96, 0.73], projection="3d")
-draw3d(ax, PARTS, False, MX, MY, MZ, zoom=1.7)
-ax.view_init(22, -38)
+ax = panel(fig, [0.03, 0.16, 0.94, 0.70])
+draw_model(ax, PARTS, 22, -38, xmax=MX[1]); ax.autoscale_view()
 part_legend(fig)
 fig.text(0.50, 0.125, "Flow direction: +x (towards the sting)", ha="center", fontsize=10, color=INK2)
 footer(fig, "Geometry generated by geometry/make_geometry.py from geometry/params.py · nominal model scale m = 1.0 · "
@@ -170,12 +233,12 @@ views = [("Front-left isometric", 22, -35), ("Rear-right isometric", 22, 145), (
 fig = new_figure(16, 10)
 header(fig, "Model seen from six directions", f"Tunnel frame, pitched {ALPHA:.0f}° nose-up · flow along +x")
 for n, (name, el, az) in enumerate(views):
-    ax = fig.add_axes([0.03 + (n % 3) * 0.32, 0.50 - (n // 3) * 0.37, 0.31, 0.33], projection="3d")
-    draw3d(ax, PARTS, False, MX, MY, MZ, zoom=1.3); ax.view_init(el, az)
+    ax = panel(fig, [0.03 + (n % 3) * 0.32, 0.50 - (n // 3) * 0.37, 0.30, 0.32])
+    draw_model(ax, PARTS, el, az, xmax=MX[1]); ax.autoscale_view()
     fig.text(0.03 + (n % 3) * 0.32 + 0.155, 0.845 - (n // 3) * 0.37, name, ha="center", fontsize=11, fontweight="bold")
 part_legend(fig)
-footer(fig, "Views are orthographic-style renderings of model.stl · colours as in the other figures")
-fig.savefig(f"{OUT}/03_model_six_views.png", dpi=140)
+footer(fig, "Orthographic renderings of model.stl · colours as in the other figures")
+fig.savefig(f"{OUT}/03_model_six_views.png", dpi=150)
 plt.close(fig)
 
 # ---------------------------------------------------------------- 4. tunnel layout drawing (side and plan)
@@ -184,7 +247,7 @@ xs = np.array([s[0] for s in st]); ws = np.array([s[1] for s in st]); hs = np.ar
 sections = [("Settling chamber", 0, X_CON0), ("Contraction (6 : 1)", X_CON0, X_TS0), ("Test section", X_TS0, X_TS1),
             ("Diffuser", X_TS1, X_DIF1), ("Exit extension", X_DIF1, X_OUT)]
 fig = new_figure()
-header(fig, "Wind tunnel layout: closed circuit style, closed test section",
+header(fig, "Wind tunnel layout: open circuit with a closed test section",
        f"Contraction ratio {CR:.0f} · test section {W_TS*1000:.0f} × {H_TS*1000:.0f} mm × {L_TS*1000:.0f} mm · "
        f"{U_TS:.0f} m/s · wall divergence {DELTA_WALL*1000:.0f} mm per wall")
 axs = fig.add_axes([0.05, 0.50, 0.90, 0.34]); axp = fig.add_axes([0.05, 0.14, 0.90, 0.34])
@@ -194,7 +257,7 @@ for ax, dim, lab in ((axs, hs, "SIDE VIEW (x–z), flow left to right"), (axp, w
     ax.plot([0, 0], [-dim[0] / 2, dim[0] / 2], color=INK, lw=1.8); ax.plot([xs[-1]] * 2, [-dim[-1] / 2, dim[-1] / 2], color=INK, lw=1.8)
     ax.fill_between([X_TS0, X_TS1], -dim[xs >= X_TS0][0] / 2, dim[xs >= X_TS0][0] / 2, color="#257de0", alpha=0.10, lw=0)
     for nm, a, b in sections:
-        ax.axvline(a, color=GRID, lw=1, ls="--", zorder=0)
+        ax.plot([a, a], [-dim.max() / 2, dim.max() / 2 + 0.05], color=GRID, lw=1, ls="--", zorder=0)
         ax.text((a + b) / 2, dim.max() / 2 + 0.07, nm, ha="center", fontsize=9.5, color=INK, fontweight="bold" if nm == "Test section" else None)
     ax.set_aspect("equal"); ax.set_xlim(-0.1, X_OUT + 0.1); ax.set_ylim(-dim.max() / 2 - 0.1, dim.max() / 2 + 0.34); ax.axis("off")
     ax.text(-0.1, dim.max() / 2 + 0.33, lab, fontsize=10, fontweight="bold", va="top")
@@ -221,17 +284,9 @@ plt.close(fig)
 
 # ---------------------------------------------------------------- 5. tunnel in 3D
 fig = new_figure()
-header(fig, "Wind tunnel with model installed", "Transparent walls; the test section is shaded darker · flow from the settling chamber (left) to the exit (right)")
-ax = fig.add_axes([0.01, 0.13, 0.98, 0.75], projection="3d")
-walls = TUNNEL["walls"]
-xmid = walls[:, :, 0].mean(axis=1)
-ts = (xmid > X_TS0) & (xmid < X_TS1)
-ax.add_collection3d(Poly3DCollection(walls[~ts], facecolor=TUNNEL_REST, edgecolor=(0.3, 0.4, 0.5, 0.10), linewidths=0.15))
-ax.add_collection3d(Poly3DCollection(walls[ts], facecolor=(0.145, 0.490, 0.878, 0.22), edgecolor=(0.1, 0.3, 0.6, 0.45), linewidths=0.3))
-for k in PARTS:
-    t = MODEL[k]; ax.add_collection3d(Poly3DCollection(t, facecolors=shade(t, PART_COLOR[k]), edgecolor="none"))
-ax.set_xlim(0, X_OUT); ax.set_ylim(-0.62, 0.62); ax.set_zlim(-0.52, 0.52)
-ax.set_box_aspect((X_OUT, 1.24, 1.04), zoom=1.75); ax.set_axis_off(); ax.view_init(20, -52)
+header(fig, "Wind tunnel with model installed", "Transparent walls; the test section is shaded blue · flow from the settling chamber (left) to the exit (right)")
+ax = panel(fig, [0.03, 0.14, 0.94, 0.72])
+draw_tunnel(ax, 20, -55, lw=1.2); draw_model(ax, PARTS, 20, -55); ax.autoscale_view()
 handles = [Patch(facecolor=TUNNEL_TEST, edgecolor="none", label="Test section"), Patch(facecolor=TUNNEL_REST, edgecolor="none", label="Settling chamber, contraction, diffuser")]
 fig.legend(handles=handles + [Patch(facecolor=PART_COLOR[p], edgecolor="none", label=PART_LABEL[p]) for p in ("wing", "htail", "vtail", "sting")],
            loc="lower center", bbox_to_anchor=(0.5, 0.065), frameon=False, fontsize=9.5, ncol=6, columnspacing=1.6)
@@ -244,15 +299,11 @@ tv = [("Isometric, from the inlet side", 22, -50), ("Isometric, from the exit si
 fig = new_figure(16, 10)
 header(fig, "Wind tunnel seen from four directions", "Model installed at its test-section position")
 for n, (name, el, az) in enumerate(tv):
-    ax = fig.add_axes([0.03 + (n % 2) * 0.48, 0.47 - (n // 2) * 0.38, 0.47, 0.36], projection="3d")
-    ax.add_collection3d(Poly3DCollection(walls, facecolor=TUNNEL_REST, edgecolor=(0.3, 0.4, 0.5, 0.22), linewidths=0.2))
-    for k in PARTS:
-        t = MODEL[k]; ax.add_collection3d(Poly3DCollection(t, facecolors=shade(t, PART_COLOR[k]), edgecolor="none"))
-    ax.set_xlim(0, X_OUT); ax.set_ylim(-0.62, 0.62); ax.set_zlim(-0.52, 0.52)
-    ax.set_box_aspect((X_OUT, 1.24, 1.04), zoom=1.6); ax.set_axis_off(); ax.view_init(el, az)
+    ax = panel(fig, [0.03 + (n % 2) * 0.48, 0.47 - (n // 2) * 0.38, 0.46, 0.34])
+    draw_tunnel(ax, el, az, lw=0.8); draw_model(ax, PARTS, el, az); ax.autoscale_view()
     fig.text(0.03 + (n % 2) * 0.48 + 0.235, 0.855 - (n // 2) * 0.38, name, ha="center", fontsize=11, fontweight="bold")
 footer(fig, "Same geometry as the CFD domain · flow along +x")
-fig.savefig(f"{OUT}/06_tunnel_four_views.png", dpi=140)
+fig.savefig(f"{OUT}/06_tunnel_four_views.png", dpi=150)
 plt.close(fig)
 
 # ---------------------------------------------------------------- 7. blockage at three model scales (front view)
